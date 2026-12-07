@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Quiet Answer",
+    "description": "Adds a resident Quiet chip to the composer that keeps a session to answering: no file changes, no commands. Settings let you block web access, disable every tool (skills included), and write the reply style used while the mode is on."
+  }
+}
