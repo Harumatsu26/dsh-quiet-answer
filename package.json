@@ -1,9 +1,11 @@
 {
-  "name": "@local/dsh-quiet-answer",
+  "name": "dsh-quiet-answer",
   "version": "2.1.0",
-  "private": true,
   "type": "module",
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
   "description": "静答 / Quiet Answer — a one-click reply-only mode for DeepSeek Harness. A 静答 chip in the composer keeps the session to answering, with settings to allow or block web access, disable every tool, and set the reply style.",
   "keywords": [
     "deepseek-harness",
