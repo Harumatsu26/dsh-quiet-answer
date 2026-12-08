@@ -1,4 +1,4 @@
-# 静答：输入框常驻胶囊、设置页三个偏好，以及 /quiet 命令。
+# 静答：输入框常驻「仅回答」胶囊、齿轮设置面板，以及 /quiet 命令。
 - insert:
     - id: quiet-answer
-      name: '@local/dsh-quiet-answer'
+      name: 'dsh-quiet-answer'
