@@ -1,5 +1,5 @@
 /**
- * 静答 (Quiet Answer) — the browser half of @local/dsh-quiet-answer.
+ * 静答 (Quiet Answer) — the browser half of dsh-quiet-answer.
  *
  * Two surfaces:
  *
@@ -15,7 +15,7 @@
  * styled with the host's `--dsw-alias-*` tokens.
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-quiet-answer',
+  id: 'dsh-quiet-answer',
   factory(require) {
     const React = require('react')
     const h = React.createElement
