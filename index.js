@@ -146,7 +146,6 @@ const READ_ONLY_TOOLS = new Set([
   'session_event_read',
   'session_event_trace',
   'get_goal',
-  'list_agents',
   'list_subagent_models',
   'job_list',
   'job_output',
@@ -154,49 +153,38 @@ const READ_ONLY_TOOLS = new Set([
   // Web reads (dropped when allowWebSearch is off).
   'web_search',
   'web_fetch',
-  // AI4Scholar literature reads.
+  // AI4Scholar literature reads: the search, read, and citation-graph path
+  // stays visible so journal questions keep their answer quality; the batch,
+  // author-batch, patent and preprint families are denied instead.
   'search_papers',
   'search_semantic',
-  'search_semantic_bulk',
   'search_semantic_authors',
   'search_semantic_paper_match',
   'search_semantic_snippets',
   'search_pubmed',
   'search_arxiv',
-  'search_google_patents',
   'search_chinese',
-  'search_biorxiv',
-  'search_medrxiv',
   'search_google_scholar_profiles',
   'get_semantic_paper_detail',
-  'get_semantic_paper_batch',
   'get_semantic_citations',
   'get_semantic_references',
-  'get_semantic_paper_authors',
   'get_semantic_author_detail',
   'get_semantic_author_papers',
-  'get_semantic_author_batch',
   'get_semantic_recommendations',
   'get_semantic_recommendations_for_paper',
   'get_pubmed_paper_detail',
-  'get_pubmed_paper_batch',
   'get_pubmed_citations',
   'get_pubmed_related',
   'get_google_scholar_citation',
   'get_google_scholar_author',
   'get_ai4scholar_credits',
   'download_arxiv',
-  'download_biorxiv',
-  'download_medrxiv',
   'download_by_doi',
   'download_semantic',
   'read_arxiv_paper',
-  'read_biorxiv_paper',
-  'read_medrxiv_paper',
   'read_by_doi',
   'read_semantic_paper',
   // Readers that materialize only a result, never a workspace file.
-  'office_convert',
   'office_render',
   'office_recalculate',
   'image_generate',
@@ -215,6 +203,9 @@ const WEB_TOOLS = new Set([
 
 /**
  * Tools that CAN change the workspace, run programs, or mutate Harness state.
+ * Aligned with the shipped Chat preset's trim list: the file-mutating core
+ * plus the auxiliary families the preset denies, while the literature-research
+ * and image paths stay visible so paper questions keep their answer quality.
  * Names not registered in the running deployment are skipped.
  */
 const WRITE_TOOLS = new Set([
@@ -227,8 +218,9 @@ const WRITE_TOOLS = new Set([
   'create_file',
   'delete_file',
   'move_file',
-  // Shells and terminals.
-  'pwsh',
+  'office_convert',
+  // Shells and terminals. `pwsh` itself is NOT denied: the session is pinned
+  // to a read-only permission instead, so inspection commands still work.
   'bash',
   'shell',
   'terminal',
@@ -237,10 +229,13 @@ const WRITE_TOOLS = new Set([
   // Delegation and orchestration: child agents can write even if this one cannot.
   'subagent',
   'subagent_fork',
+  'subagent_codex',
   'send_message',
+  'list_agents',
   'workflow',
   'task',
   'team_create',
+  'codebuddy_ask',
   // Deliverables that materialize files.
   'present',
   'deliver',
@@ -250,22 +245,58 @@ const WRITE_TOOLS = new Set([
   'schedule_create',
   'schedule_edit',
   'schedule_delete',
-  // Harness administration.
+  // Harness administration — read-only by contract.
   'plugin_manager',
+  'plugin_market',
+  'cordis_inspect_list',
+  'cordis_inspect_query',
   'skill_install',
   'mcp_add',
   'config_set',
+  // Heavy orchestration support.
+  'load_workspace_dependencies',
+  // Auxiliary/batch literature helpers: search, read, and citation-graph
+  // tools stay visible; only the batch and author-batch families are cut.
+  'search_semantic_bulk',
+  'get_semantic_paper_batch',
+  'get_pubmed_paper_batch',
+  'get_semantic_paper_authors',
+  'get_semantic_author_batch',
+  // Patents and preprints: separate document families, not journal Q&A.
+  'search_google_patents',
+  'search_biorxiv',
+  'search_medrxiv',
+  'download_biorxiv',
+  'download_medrxiv',
+  'read_biorxiv_paper',
+  'read_medrxiv_paper',
+  // Image generation bridges.
+  'workbuddy_draw_image',
+  'workbuddy_draw_video',
   // Desktop control: drives other applications, so it can change things.
   'cua_driver',
   'computer_use',
 ])
 
-/** Default guidance while the mode is on. */
+/**
+ * Default guidance while the mode is on. Mirrors the shipped Chat preset's
+ * persona: the reply is the deliverable, answer first, and only read-only
+ * tools may ground an answer.
+ */
 const DEFAULT_SECTION = [
   'Quiet-answer mode is ON for this session (the user turned on 静答 in the composer).',
   '',
-  'Answer in the reply: this mode is read-only. Do not write or edit files, run commands or shells, create deliverables, goals, scheduled tasks, subagents, workflows, teammates, or change settings and plugins.',
-  'When the user asks for a file, a document, a code change, or any workspace edit, do not attempt it and do not describe it as done: put the full text, code, or step-by-step instructions directly in the chat reply. If the request truly cannot be satisfied in read-only mode, say so and tell the user to turn 静答 off.',
+  'Style: answer first, explain second. Open with the direct answer or result in one or two sentences, then add only the detail the user needs. Skip the preamble: no "好的", "当然可以", "让我来…", and do not restate or paraphrase the question. Use short paragraphs and flat lists; reserve headings for genuinely multi-section answers. Prefer plain, conversational prose over structured scaffolding when a short paragraph says it.',
+  '',
+  'The reply itself is the product. Answer in the language the user uses. Prefer clear prose, lists, tables, and inline code blocks over files. State uncertainty plainly and cite sources when you used one.',
+  '',
+  'You may call read-only tools to ground an answer: read, read_image, glob, grep, web_search, web_fetch, ask_user_question, the pwsh shell for inspection commands, and the literature tools for paper questions. The shell runs under a read-only file policy: commands may read files and print output, but attempts to write, create, move, delete, install, or otherwise change the system are denied. Use the shell for inspection only (listing, git status/log/diff, reading command output), keep commands simple, and do not try to work around a denial. Answer from what you already know when the question is general knowledge; reach for a tool when the facts are current, specific, or verifiable.',
+  '',
+  'You must not create, modify, move, delete, or deliver files, install packages, change configuration, or otherwise make a workspace or system change. When the user asks for a file, a document, a code change, a patch, or any workspace edit, do not attempt it and do not describe it as done: explain what would be produced and put the full text, code, or step-by-step instructions directly in the chat reply. If the request cannot be satisfied in read-only mode, say so and suggest switching to a build or standard preset.',
+  '',
+  'Do not declare deliverables, do not claim a file was saved, and do not offer file downloads. You may refer to files that already exist when you have read them, as ordinary references.',
+  '',
+  'Do not create goals, scheduled tasks, teammates, or subagents; keep the work in this conversation.',
 ].join('\n')
 
 /** Guidance when every tool is disabled. */
@@ -277,8 +308,8 @@ const NO_TOOLS_SECTION = [
 ].join('\n')
 
 /** Command result copy. */
-const ON_TEXT = '已开启「静答」：只回答，不改文件、不执行命令。再次点击「静答」即可恢复。'
-const OFF_TEXT = '已退出「静答」，完整工具已恢复。'
+const ON_TEXT = '已开启「静答」：只回答，不改文件、不执行写入命令（只读查看与只读命令仍可用）。再次点击「静答」即可恢复。'
+const OFF_TEXT = '已退出「静答」，完整工具与权限已恢复。'
 
 /**
  * Read a session's committed events in log order.
@@ -401,6 +432,16 @@ export function apply(ctx) {
         ctx.logger?.warn?.('quiet-answer: failed to lift restriction: %o', error)
       }
     }
+    // Restore the permission mode the session had before the read-only pin.
+    const permissions = ctx.get('permissionPresets')
+    if (entry.prevPermission != null
+      && permissions !== undefined && typeof permissions.set === 'function') {
+      try {
+        permissions.set(session, entry.prevPermission)
+      } catch (error) {
+        ctx.logger?.warn?.('quiet-answer: failed to restore permission mode: %o', error)
+      }
+    }
     enforced.delete(session)
   }
 
@@ -422,6 +463,10 @@ export function apply(ctx) {
 
     /** @type {Array<() => void>} */
     const disposers = []
+    /** Permission mode before the read-only pin; restored on release. */
+    let prevPermission = null
+    /** True when the shell must be denied because the pin failed. */
+    let shellDenied = false
 
     // `disableTools` keeps nothing: the guard rejects every call.
     if (!settings.disableTools) {
@@ -441,14 +486,37 @@ export function apply(ctx) {
         // The global view can be unavailable early; visible names already cover it.
       }
       const denyList = [...deny]
-      const readStillVisible = visibleNames.length === 0 || visibleNames.some(n => READ_ONLY_TOOLS.has(n))
-      if (denyList.length > 0 && readStillVisible) {
+
+      // Pin the session's file policy to read-only, like the Chat preset's
+      // read-only shell: the shell stays available for inspection, but writes
+      // are denied at the permission layer instead of by hiding the tool.
+      const permissions = ctx.get('permissionPresets')
+      if (permissions !== undefined && typeof permissions.set === 'function') {
         try {
-          disposers.push(agent.ctx.tools.restrict({ deny: denyList }))
+          prevPermission = typeof permissions.current === 'function'
+            ? (permissions.current(session) ?? null)
+            : null
+        } catch {
+          prevPermission = null
+        }
+        try {
+          permissions.set(session, 'read-only')
+        } catch (error) {
+          ctx.logger?.warn?.('quiet-answer: permission pin failed; denying the shell instead: %o', error)
+          shellDenied = true
+          deny.add('pwsh')
+        }
+      }
+      const finalDeny = shellDenied ? [...deny, 'pwsh'] : denyList
+
+      const readStillVisible = visibleNames.length === 0 || visibleNames.some(n => READ_ONLY_TOOLS.has(n))
+      if (finalDeny.length > 0 && readStillVisible) {
+        try {
+          disposers.push(agent.ctx.tools.restrict({ deny: finalDeny }))
         } catch (error) {
           ctx.logger?.warn?.('quiet-answer: tool restriction failed: %o', error)
         }
-      } else if (denyList.length === 0) {
+      } else if (finalDeny.length === 0) {
         ctx.logger?.warn?.('quiet-answer: computed an empty deny set; relying on the guard only')
       } else {
         ctx.logger?.warn?.('quiet-answer: read tools missing from the visible set; skipping restrict()')
@@ -460,6 +528,13 @@ export function apply(ctx) {
       disposers.push(agent.ctx.tools.guard((execution) => {
         const toolName = execution?.name
         if (typeof toolName !== 'string' || toolName === '') return undefined
+        // When the permission pin failed, the shell would be unconfined, so it
+        // is denied at the tool layer as well.
+        if (!settings.disableTools && shellDenied && toolName === 'pwsh') {
+          return {
+            reason: 'Quiet-answer mode: the shell could not be pinned to read-only, so it is unavailable. Answer with the information you already have, or ask the user to turn 静答 off.',
+          }
+        }
         const denied = settings.disableTools ? true : isDenied(toolName, settings.allowWebSearch)
         if (!denied) return undefined
         return {
@@ -471,7 +546,7 @@ export function apply(ctx) {
     } catch (error) {
       ctx.logger?.warn?.('quiet-answer: tool guard failed: %o', error)
     }
-    enforced.set(session, { disposers, agent, key })
+    enforced.set(session, { disposers, agent, key, prevPermission })
   }
 
   ctx.effect(() => () => {
