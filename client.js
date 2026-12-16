@@ -26,8 +26,8 @@ window.__ModuleLoader__.load({
     const DICTIONARIES = {
       zh: {
         label: '仅回答',
-        onTitle: '仅回答已开启：只回答，不改文件、不执行命令 — 点击关闭',
-        offTitle: '仅回答：只回答、不动手（可查资料但不变更工作区）— 点击开启',
+        onTitle: '仅回答已开启：只回答，不改文件、不执行写入命令（只读查看与只读命令可用）— 点击关闭',
+        offTitle: '仅回答：只回答、不动手（可查资料、跑只读命令，但不变更工作区）— 点击开启',
         settingsTitle: '仅回答设置',
         settingsHint: '这些设置对当前 DeepSeek Harness 全局生效。',
         sectionTitle: '仅回答模式',
